@@ -125,6 +125,21 @@ class Simulator:
                         self.grid.move_particle_to_correct_cell(cell=cell, particle_index=i);
         self.grid.send_particles();
 
+    # this function just prints the total kinetic energy of the system
+    def postprocess(self):
+        kinetic_energy = 0;
+        total_kinetic_energy = 0;
+        for cell in self.grid.matrix_of_cells.flat:
+            if (self.grid.is_locally_owned(cell)):
+                for particle in cell.particles:
+                    kinetic_energy+= particle.mass*(np.lingalg.norm(particle.velocity));
+        self.mpi_communicator.Reduce(sendbuf=kinetic_energy, recvbuf=total_kinetic_energy, op=MPI.SUM, root=0);
+
+        if (self.mpi_communicator.Get_rank() == 0):
+            print("Total Kinetic Energy", total_kinetic_energy);
+
+
+
 
     def run(self):
 
@@ -152,6 +167,7 @@ class Simulator:
             # now if we reached the final time-step, we break.
             if (self.verlet.current_time_step %50 == 0):
                 self.write_points_to_vtk();
+                self.postprocess();
             print(self.verlet.current_time);
             if(self.verlet.reached_final_time()):
                 break;
